@@ -1,0 +1,295 @@
+import {
+  Box,
+  Typography,
+  Grid,
+  Paper,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Avatar,
+  MenuItem,
+  Select,
+} from "@mui/material";
+import PhotoIcon from "@mui/icons-material/Photo";
+import PaletteIcon from "@mui/icons-material/Palette";
+import SettingsIcon from "@mui/icons-material/Settings";
+import { useMemo, useState } from "react";
+
+import type { CareerCardDto } from "../services/adminCareerCardsService";
+import { api } from "../api/api";
+import { uploadCareerCover } from "../services/adminCareerCardsService";
+
+type Props = {
+  verde: string;
+  cards: CareerCardDto[];
+  onCareerClick: (careerId: number) => void;
+  onGoPredefense: () => void;
+  onGoFinalDefense: () => void;
+  onReloadCards: () => void;
+};
+
+export default function CareersSection({
+  verde,
+  cards,
+  onCareerClick,
+  onGoPredefense,
+  onGoFinalDefense,
+  onReloadCards,
+}: Props) {
+  const base = api.defaults.baseURL ?? "";
+  const coverUrl = (filename?: string | null) =>
+    filename ? `${base}/admin/careers/cover/${filename}` : null;
+
+  const [open, setOpen] = useState(false);
+  const [careerId, setCareerId] = useState<number | "">("");
+  const [file, setFile] = useState<File | null>(null);
+  const [color, setColor] = useState<string>("");
+  const [saving, setSaving] = useState(false);
+
+  const selectedCareer = cards.find((c) => c.id === careerId) ?? null;
+
+  const previewUrl = useMemo(
+    () => (file ? URL.createObjectURL(file) : null),
+    [file]
+  );
+
+  const handleSave = async () => {
+    if (!careerId || !file || !color) return;
+
+    setSaving(true);
+    try {
+      await uploadCareerCover(careerId, file, color);
+      setOpen(false);
+      setCareerId("");
+      setFile(null);
+      setColor("");
+      onReloadCards();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Box sx={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center" }}>
+      {/* TITULOS */}
+      <Box
+        sx={{
+          width: "100%",
+          maxWidth: "1100px",
+          mb: 3,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-end",
+        }}
+      >
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 800, color: verde }}>
+            Listado de Estudiantes por Carrera
+          </Typography>
+          <Typography sx={{ color: "#888", fontSize: "0.85rem", fontWeight: 700 }}>
+            Estudiantes - Carrera Periodo Titulación
+          </Typography>
+        </Box>
+
+        <Box sx={{ display: "flex", gap: 1.5 }}>
+          <Button variant="contained" onClick={onGoPredefense} sx={{ bgcolor: verde }}>
+            Predefensa
+          </Button>
+          <Button variant="outlined" onClick={onGoFinalDefense} sx={{ borderColor: verde, color: verde }}>
+            Defensa Final
+          </Button>
+        </Box>
+      </Box>
+
+      {/* TARJETAS */}
+      <Box
+        sx={{
+          width: "100%",
+          maxWidth: "1100px",
+          p: 4,
+          borderRadius: "25px",
+          bgcolor: "#fff",
+        }}
+      >
+        <Grid container spacing={3} justifyContent="center">
+          {cards.map((c) => {
+            const cover = coverUrl(c.coverImage);
+            const bg = c.color ?? "#546e7a";
+
+            return (
+              <Grid key={c.id}>
+                <Paper
+                  onClick={() => onCareerClick(c.id)}
+                  sx={{
+                    width: 168,
+                    height: 250,
+                    borderRadius: "22px",
+                    position: "relative",
+                    overflow: "hidden",
+                    cursor: "pointer",
+                    transition: "transform .25s ease",
+                    "&:hover": {
+                      transform: "scale(1.07)",
+                    },
+                  }}
+                >
+                  <Box
+                    sx={{
+                      position: "absolute",
+                      inset: 0,
+                      backgroundImage: cover ? `url(${cover})` : undefined,
+                      backgroundSize: "cover",
+                      backgroundPosition: "center",
+                      bgcolor: bg,
+                    }}
+                  />
+                  <Box
+                    sx={{
+                      position: "absolute",
+                      inset: 0,
+                      backgroundColor: bg,
+                      mixBlendMode: "multiply",
+                      opacity: 0.75,
+                    }}
+                  />
+                  <Avatar
+                    sx={{
+                      position: "absolute",
+                      top: 10,
+                      right: 10,
+                      bgcolor: "#fff",
+                      color: bg,
+                      width: 26,
+                      height: 26,
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {c.studentsCount}
+                  </Avatar>
+                  <Typography
+                    sx={{
+                      position: "absolute",
+                      bottom: 15,
+                      width: "100%",
+                      textAlign: "center",
+                      color: "#fff",
+                      fontWeight: 800,
+                      fontSize: "0.7rem",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    {c.name}
+                  </Typography>
+                </Paper>
+              </Grid>
+            );
+          })}
+
+          {/* TARJETA CONFIG */}
+          <Grid>
+            <Paper
+              onClick={() => setOpen(true)}
+              sx={{
+                width: 168,
+                height: 250,
+                borderRadius: "22px",
+                border: "3px dashed #bbb",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                transition: "transform .25s ease",
+                "&:hover": {
+                  transform: "scale(1.07)",
+                },
+              }}
+            >
+              <Avatar sx={{ bgcolor: verde, mb: 1 }}>
+                <SettingsIcon />
+              </Avatar>
+              <Typography sx={{ fontWeight: 700, fontSize: "0.75rem", textAlign: "center" }}>
+                Modificar tarjeta
+              </Typography>
+            </Paper>
+          </Grid>
+        </Grid>
+      </Box>
+
+      {/* MODAL */}
+      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Modificar tarjeta</DialogTitle>
+        <DialogContent dividers>
+          <Select
+            fullWidth
+            value={careerId}
+            onChange={(e) => {
+              const id = e.target.value as number;
+              setCareerId(id);
+              const c = cards.find((x) => x.id === id);
+              if (c?.color) setColor(c.color);
+            }}
+            displayEmpty
+            sx={{ mb: 2 }}
+          >
+            <MenuItem value="">Selecciona carrera</MenuItem>
+            {cards.map((c) => (
+              <MenuItem
+                key={c.id}
+                value={c.id}
+                sx={{ color: c.color ?? "#000", fontWeight: 700 }}
+              >
+                {c.name}
+              </MenuItem>
+            ))}
+          </Select>
+
+          <Button component="label" fullWidth startIcon={<PhotoIcon />} sx={{ mb: 2 }}>
+            Cambiar foto portada
+            <input
+              hidden
+              type="file"
+              accept="image/*"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          </Button>
+
+          <Button startIcon={<PaletteIcon />} fullWidth sx={{ mb: 2 }}>
+            <input
+              type="color"
+              value={color}
+              onChange={(e) => setColor(e.target.value)}
+              style={{ width: "100%", height: 36, border: "none", background: "none" }}
+            />
+          </Button>
+
+          <Box
+            sx={{
+              mt: 1,
+              height: 120,
+              borderRadius: "10px",
+              bgcolor: color || "#ccc",
+              backgroundImage: previewUrl ? `url(${previewUrl})` : undefined,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }}
+          />
+        </DialogContent>
+
+        <DialogActions>
+          <Button onClick={() => setOpen(false)}>Cancelar</Button>
+          <Button
+            onClick={handleSave}
+            disabled={!careerId || !file || !color || saving}
+            variant="contained"
+          >
+            Guardar
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
+  );
+}
